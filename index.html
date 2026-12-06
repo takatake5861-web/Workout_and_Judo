@@ -74,6 +74,13 @@
   .log-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 3px; }
   .log-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
+  .rm-pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rm-pair-box { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 8px; }
+  .rm-pair-title { font-size: 12px; font-weight: 800; color: #fff; margin-bottom: 5px; }
+  .rm-pair-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rm-pair-inputs label { font-size: 10px; margin-bottom: 2px; }
+  .rm-pair-inputs input { padding: 6px 7px; font-size: 13px; }
+
   .hero-box {
     background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(34, 197, 94, 0.12));
     border: 1px solid var(--accent); border-radius: 12px; padding: 13px; margin-bottom: 12px;
@@ -146,10 +153,13 @@
     background: var(--card); border: 2px solid var(--accent); border-radius: 16px;
     width: 100%; max-width: 440px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);
   }
+  .modal-box.celebrate {
+    border-color: #eab308;
+    background: linear-gradient(160deg, #1e293b 0%, #292524 100%);
+  }
   .modal-title { font-size: 17px; font-weight: 900; color: #fde047; margin-bottom: 6px; }
   .modal-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 14px; }
 
-  /* ボトムナビ（6タブ：栄養管理の右に「筋トレ履歴」配置） */
   .bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
     background: var(--card); border-top: 1px solid var(--border);
@@ -165,6 +175,15 @@
 </style>
 </head>
 <body>
+
+<!-- 1RM更新おめでとうポップアップモーダル -->
+<div id="rm-record-modal" class="modal-backdrop">
+  <div class="modal-box celebrate">
+    <div class="modal-title" style="font-size:19px;">🎉 おめでとうございます。1RMを更新しました！</div>
+    <div class="modal-sub" id="rm-record-detail" style="line-height:1.65;"></div>
+    <button class="btn btn-success" onclick="closeRmModal()">OK（最高！）</button>
+  </div>
+</div>
 
 <!-- HIIT完走時ポップアップモーダル -->
 <div id="hiit-complete-modal" class="modal-backdrop">
@@ -209,7 +228,6 @@
   </div>
 </div>
 
-<!-- 上部固定ヘッダー -->
 <div class="sticky-top">
   <div class="prev-box">
     <div class="prev-title">前回記録: <span id="hdr-ex-name">バックスクワット</span></div>
@@ -228,9 +246,7 @@
 
 <div class="container">
 
-  <!-- =========================================================
-       TAB 1: 記録＆疲労管理
-  ========================================================== -->
+  <!-- TAB 1: 記録＆疲労管理 -->
   <div id="tab-log" class="tab-panel active">
     <div id="top-deload-banner" class="alert-box alert-good"></div>
 
@@ -275,10 +291,12 @@
       <div id="1rm-suggest-banner" style="background:var(--bg); padding:8px 10px; border-radius:8px; margin-bottom:10px; font-size:12px; color:#bae6fd;"></div>
 
       <div class="grid-3">
-        <div class="fg"><label>重量 (kg)</label><input type="number" id="log-weight" step="0.5"></div>
-        <div class="fg"><label>レップ数 (回)</label><input type="number" id="log-reps" value="8"></div>
+        <div class="fg"><label>重量 (kg)</label><input type="number" id="log-weight" step="0.5" oninput="previewEst1RM()"></div>
+        <div class="fg"><label>レップ数 (回)</label><input type="number" id="log-reps" value="8" oninput="previewEst1RM()"></div>
         <div class="fg"><label>セット数</label><input type="number" id="log-sets" value="1"></div>
       </div>
+
+      <div id="est-1rm-live-preview" style="font-size:11.5px; color:#fde047; margin-bottom:8px; display:none;"></div>
 
       <div class="grid-3">
         <div class="fg"><label>RPE (1〜10)</label><input type="number" id="log-rpe" min="1" max="10" step="0.5" value="8"></div>
@@ -387,13 +405,11 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       TAB 2: 骨格診断 & 1repの記録
-  ========================================================== -->
+  <!-- TAB 2: 骨格診断 & 1repの記録 -->
   <div id="tab-diag" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
-        <span>身体骨格データ ＆ 1rep（1RM）記録</span>
+        <span>身体骨格データ ＆ 1RM・目標設定</span>
         <button class="btn btn-primary btn-sm" onclick="onProfileInput()">保存＆詳細診断</button>
       </div>
 
@@ -406,18 +422,64 @@
         <div class="fg"><label>脛骨長 (cm)</label><input type="number" id="in-tibia" value="32" oninput="onProfileInput()"></div>
       </div>
 
-      <label style="margin-top:4px;">主要1RM記録 (kg) ＆ 目標値比較</label>
-      <div class="grid-3">
-        <div class="fg"><label>スクワット (目標200)</label><input type="number" step="0.5" id="rm-sq" value="120" oninput="onProfileInput()"></div>
-        <div class="fg"><label>デッドリフト (目標220)</label><input type="number" step="0.5" id="rm-dl" value="140" oninput="onProfileInput()"></div>
-        <div class="fg"><label>ベンチプレス (目標150)</label><input type="number" step="0.5" id="rm-bp" value="95" oninput="onProfileInput()"></div>
-        <div class="fg"><label>ベントロウ (目標120)</label><input type="number" step="0.5" id="rm-row" value="85" oninput="onProfileInput()"></div>
-        <div class="fg"><label>パワークリーン (目標100)</label><input type="number" step="0.5" id="rm-cl" value="65" oninput="onProfileInput()"></div>
-        <div class="fg"><label>ザーチャーSQ (目標150)</label><input type="number" step="0.5" id="rm-zer" value="90" oninput="onProfileInput()"></div>
-      </div>
-      <div class="grid-2">
-        <div class="fg"><label>加重懸垂 荷重 (目標+50)</label><input type="number" step="0.5" id="rm-chin" value="20" oninput="onProfileInput()"></div>
-        <div class="fg"><label>EZバーカール (目標60)</label><input type="number" step="0.5" id="rm-curl" value="40" oninput="onProfileInput()"></div>
+      <label style="margin-top:4px;">種目別 現在1RM ＆ 目標1RM 設定 (kg)</label>
+      <div class="rm-pair-grid">
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">バックスクワット</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-sq" value="120" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-sq" value="160" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">デッドリフト</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-dl" value="140" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-dl" value="180" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">ベンチプレス</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-bp" value="95" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-bp" value="120" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">ベントオーバーロウ</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-row" value="85" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-row" value="105" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">パワークリーン</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-cl" value="65" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-cl" value="85" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">ザーチャースクワット</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-zer" value="90" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-zer" value="120" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">加重懸垂 (追加荷重)</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (+kg)</label><input type="number" step="0.5" id="rm-chin" value="20" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (+kg)</label><input type="number" step="0.5" id="goal-chin" value="35" oninput="onProfileInput()"></div>
+          </div>
+        </div>
+        <div class="rm-pair-box">
+          <div class="rm-pair-title">EZバーカール</div>
+          <div class="rm-pair-inputs">
+            <div><label>現在 (kg)</label><input type="number" step="0.5" id="rm-curl" value="40" oninput="onProfileInput()"></div>
+            <div><label style="color:var(--accent);">目標 (kg)</label><input type="number" step="0.5" id="goal-curl" value="50" oninput="onProfileInput()"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -442,9 +504,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       TAB 3: メニュー作成
-  ========================================================== -->
+  <!-- TAB 3: メニュー作成 -->
   <div id="tab-menu" class="tab-panel">
     <div class="card">
       <div class="card-hdr"><span>トレーニングメニュー自動作成</span><span class="pill">全種目統合</span></div>
@@ -485,9 +545,7 @@
     <div id="generated-menu-list"></div>
   </div>
 
-  <!-- =========================================================
-       TAB 4: HIITタイマー
-  ========================================================== -->
+  <!-- TAB 4: HIITタイマー -->
   <div id="tab-hiit" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -587,9 +645,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       TAB 5: 栄養管理
-  ========================================================== -->
+  <!-- TAB 5: 栄養管理 -->
   <div id="tab-nutrition" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -643,9 +699,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       TAB 6: 筋トレ履歴（一番右側・1件ずつ個別削除対応）
-  ========================================================== -->
+  <!-- TAB 6: 筋トレ履歴 -->
   <div id="tab-history" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -675,7 +729,6 @@
 
 </div>
 
-<!-- ボトムナビゲーション（6タブ：栄養管理の右に「筋トレ履歴」配置） -->
 <nav class="bottom-nav">
   <button class="nav-btn active" onclick="switchTab('log', this)"><span class="nav-ico">📝</span>記録&疲労</button>
   <button class="nav-btn" onclick="switchTab('diag', this)"><span class="nav-ico">🧬</span>骨格&1rep</button>
@@ -706,6 +759,7 @@ const FULL_CATALOG = [
   { mode: 'weight', sub: '多方向ステップ・切り返し', name: 'フロントランジ（踏み込んで戻る形式）', part: '足', ref: 'sq', pct: 0.30, reps: '左右各6回', sets: 3, rest: 90, freq: '週1〜2回', note: '前脚ブレーキからの素早い切り返し（ブレーキング力）' },
   { mode: 'weight', sub: '多方向ステップ・切り返し', name: 'リバースランジ（後ろさばき・膝保護）', part: '足', ref: 'sq', pct: 0.35, reps: '左右各6回', sets: 3, rest: 90, freq: '週1〜2回', note: '膝への剪断力を抑えつつ後ろさばき・引き落としの軸を作る' },
   { mode: 'weight', sub: '多方向ステップ・切り返し', name: 'サイドランジ / ウォーキングランジ / カーテシーランジ', part: '足', ref: '', pct: 0, reps: '左右各8回', sets: 3, rest: 90, freq: '週1〜2回', note: '横移動・連続推進・斜め後方の股関節外旋制御' },
+  { mode: 'weight', sub: '腕・グリップ', name: 'EZバーカール', part: '腕', ref: 'curl', pct: 0.80, reps: '6〜8回', sets: 3, rest: 90, freq: '週2回', note: '引き手の屈曲持久力と肘関節の保護強化' },
 
   { mode: 'sprint', sub: '階段ダッシュ', name: '階段ダッシュ：1段飛ばし全力ダッシュ', part: '足', ref: '', pct: 0, reps: '15〜25段 × 3〜4本', sets: 4, rest: 120, freq: '週1回', note: '大臀筋・ハムストリングスの最大ストライド爆発力（完全休息90〜120秒）' },
   { mode: 'sprint', sub: '階段ダッシュ', name: '階段ダッシュ：1段ずつ最速ピッチダッシュ', part: '足', ref: '', pct: 0, reps: '20〜30段 × 3〜4本', sets: 4, rest: 120, freq: '週1回', note: '神経系伝達速度・足さばきの回転数最大化' },
@@ -733,9 +787,13 @@ const FULL_CATALOG = [
   { mode: 'hiit', sub: 'anaerobic', name: 'スレッドプッシュ / ジャンピングランジ', part: '足', ref: '', pct: 0, reps: '20秒全力 : 40秒休憩', sets: 8, rest: 40, freq: '週1回', note: '試合終盤でも落ちない無酸素性下肢パワーの養成' }
 ];
 
-const LOCAL_STORE_KEY = 'judo_workout_github_public_v2';
+const LOCAL_STORE_KEY = 'judo_workout_github_public_v3';
 let appData = {
-  profile: { height: 170, weight: 75, span: 170, inseam: 78, femur: 35, tibia: 32, sq: 120, dl: 140, bp: 95, row: 85, cl: 65, zer: 90, chin: 20, curl: 40 },
+  profile: {
+    height: 170, weight: 75, span: 170, inseam: 78, femur: 35, tibia: 32,
+    sq: 120, dl: 140, bp: 95, row: 85, cl: 65, zer: 90, chin: 20, curl: 40,
+    goalSq: 160, goalDl: 180, goalBp: 120, goalRow: 105, goalCl: 85, goalZer: 120, goalChin: 35, goalCurl: 50
+  },
   logs: [],
   judoLogs: []
 };
@@ -784,14 +842,23 @@ function applyProfileToInputs() {
   document.getElementById('in-inseam').value = p.inseam;
   document.getElementById('in-femur').value = p.femur;
   document.getElementById('in-tibia').value = p.tibia;
+
   document.getElementById('rm-sq').value = p.sq;
+  document.getElementById('goal-sq').value = p.goalSq;
   document.getElementById('rm-dl').value = p.dl;
+  document.getElementById('goal-dl').value = p.goalDl;
   document.getElementById('rm-bp').value = p.bp;
+  document.getElementById('goal-bp').value = p.goalBp;
   document.getElementById('rm-row').value = p.row;
+  document.getElementById('goal-row').value = p.goalRow;
   document.getElementById('rm-cl').value = p.cl;
+  document.getElementById('goal-cl').value = p.goalCl;
   document.getElementById('rm-zer').value = p.zer;
+  document.getElementById('goal-zer').value = p.goalZer;
   document.getElementById('rm-chin').value = p.chin;
+  document.getElementById('goal-chin').value = p.goalChin;
   document.getElementById('rm-curl').value = p.curl;
+  document.getElementById('goal-curl').value = p.goalCurl;
 }
 
 function renderAllViews() {
@@ -804,9 +871,6 @@ function renderAllViews() {
   resetHiitTimer();
 }
 
-// =========================================================================
-// TAB 1：筋トレ・柔道記録 ＆ 疲労・ディロード判定
-// =========================================================================
 let restSec = 120;
 let restInterval = null;
 
@@ -874,6 +938,7 @@ function onWorkoutExChange() {
     document.getElementById('hdr-prev-val').textContent = base > 0 ? `初回 (基準1RM: ${base}kg)` : `初回 (${item.reps})`;
   }
   onWorkoutGoalChange();
+  previewEst1RM();
 }
 
 function onWorkoutGoalChange() {
@@ -896,6 +961,55 @@ function onWorkoutGoalChange() {
     ? `推奨重量: <strong>${w} kg</strong> × ${item.reps} ／ レスト ${rest}秒<br><span style="font-size:11px; color:var(--muted);">${item.note}</span>`
     : `目安: <strong>自重 / 軽負荷</strong> × ${item.reps} ／ レスト ${rest}秒<br><span style="font-size:11px; color:var(--muted);">${item.note}</span>`;
   document.getElementById('log-weight').placeholder = w || 0;
+}
+
+function calcEstimated1RM(weight, reps) {
+  const w = Number(weight) || 0;
+  const r = Number(reps) || 0;
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return w;
+  if (r > 12) return 0;
+  const raw = w * (1 + r / 30);
+  return Math.round(raw * 2) / 2;
+}
+
+function getRefKeyForExercise(exName) {
+  const item = FULL_CATALOG.find(c => c.name === exName);
+  if (item && item.ref) return item.ref;
+  if (exName.includes('スクワット') && !exName.includes('ザーチャー') && !exName.includes('ブルガリアン') && !exName.includes('ジャンプ')) return 'sq';
+  if (exName.includes('デッドリフト')) return 'dl';
+  if (exName.includes('ベンチ')) return 'bp';
+  if (exName.includes('ロウ')) return 'row';
+  if (exName.includes('パワークリーン') && !exName.includes('シングル')) return 'cl';
+  if (exName.includes('ザーチャー')) return 'zer';
+  if (exName.includes('懸垂')) return 'chin';
+  if (exName.includes('カール')) return 'curl';
+  return '';
+}
+
+function previewEst1RM() {
+  const exName = document.getElementById('log-exercise').value;
+  const refKey = getRefKeyForExercise(exName);
+  const weight = Number(document.getElementById('log-weight').value) || 0;
+  const reps = Number(document.getElementById('log-reps').value) || 0;
+  const box = document.getElementById('est-1rm-live-preview');
+
+  if (!refKey || weight <= 0 || reps <= 0 || reps > 12) {
+    box.style.display = 'none';
+    return;
+  }
+  const est = calcEstimated1RM(weight, reps);
+  const cur = Number(appData.profile[refKey]) || 0;
+  box.style.display = 'block';
+  if (est > cur) {
+    box.innerHTML = `🔥 換算1RM: <strong>${est} kg</strong>（現在の自己ベスト ${cur}kg を <strong>+${(est - cur).toFixed(1)}kg 更新ペース！</strong>）`;
+  } else {
+    box.innerHTML = `換算1RM: <strong>${est} kg</strong>（現在の登録1RM: ${cur}kg）`;
+  }
+}
+
+function closeRmModal() {
+  document.getElementById('rm-record-modal').classList.remove('open');
 }
 
 function submitWorkout() {
@@ -921,9 +1035,41 @@ function submitWorkout() {
   playBeep(1, 1, 'sine', 0.001);
   startRestTimer(rest);
 
+  let updated1RM = false;
+  let old1RM = 0;
+  let new1RM = 0;
+  let goalVal = 0;
+  const refKey = getRefKeyForExercise(item.name);
+  const goalKeyMap = {
+    sq: 'goalSq', dl: 'goalDl', bp: 'goalBp', row: 'goalRow',
+    cl: 'goalCl', zer: 'goalZer', chin: 'goalChin', curl: 'goalCurl'
+  };
+
+  if (refKey && weight > 0 && reps > 0 && reps <= 12) {
+    const est = calcEstimated1RM(weight, reps);
+    old1RM = Number(appData.profile[refKey]) || 0;
+    if (est > old1RM) {
+      updated1RM = true;
+      new1RM = est;
+      appData.profile[refKey] = new1RM;
+      goalVal = Number(appData.profile[goalKeyMap[refKey]]) || 0;
+    }
+  }
+
   appData.logs.push(entry);
   saveLocalCache();
+  applyProfileToInputs();
   renderAllViews();
+
+  if (updated1RM) {
+    playHiitCue('done');
+    const goalReachedMsg = (goalVal > 0 && new1RM >= goalVal)
+      ? `<br><span style="color:#86efac; font-weight:800;">🎯 さらに設定していた目標1RM（${goalVal}kg）も達成しました！</span>`
+      : (goalVal > 0 ? `<br><span style="color:#93c5fd;">目標1RM（${goalVal}kg）まであと ${(goalVal - new1RM).toFixed(1)}kg！</span>` : '');
+    document.getElementById('rm-record-detail').innerHTML =
+      `種目：<strong>${item.name}</strong><br>記録：${weight}kg × ${reps}回<br>1RM更新：<strong>${old1RM}kg → ${new1RM}kg</strong>（+${(new1RM - old1RM).toFixed(1)}kg）${goalReachedMsg}`;
+    document.getElementById('rm-record-modal').classList.add('open');
+  }
 }
 
 function onJudoTypeChange() {
@@ -1077,9 +1223,6 @@ function renderFatigueMonitor() {
   }).join('');
 }
 
-// =========================================================================
-// TAB 6：筋トレ履歴（個別削除ボタン付き）
-// =========================================================================
 function renderHistoryTab() {
   const filter = document.getElementById('history-filter').value;
   let items = [];
@@ -1155,9 +1298,6 @@ function clearLocalLogs() {
   renderAllViews();
 }
 
-// =========================================================================
-// TAB 2：骨格診断 & 1repの記録
-// =========================================================================
 function onProfileInput() {
   appData.profile = {
     height: parseFloat(document.getElementById('in-height').value) || 170,
@@ -1166,14 +1306,23 @@ function onProfileInput() {
     inseam: parseFloat(document.getElementById('in-inseam').value) || 78,
     femur: parseFloat(document.getElementById('in-femur').value) || 35,
     tibia: parseFloat(document.getElementById('in-tibia').value) || 32,
+
     sq: parseFloat(document.getElementById('rm-sq').value) || 0,
+    goalSq: parseFloat(document.getElementById('goal-sq').value) || 0,
     dl: parseFloat(document.getElementById('rm-dl').value) || 0,
+    goalDl: parseFloat(document.getElementById('goal-dl').value) || 0,
     bp: parseFloat(document.getElementById('rm-bp').value) || 0,
+    goalBp: parseFloat(document.getElementById('goal-bp').value) || 0,
     row: parseFloat(document.getElementById('rm-row').value) || 0,
+    goalRow: parseFloat(document.getElementById('goal-row').value) || 0,
     cl: parseFloat(document.getElementById('rm-cl').value) || 0,
+    goalCl: parseFloat(document.getElementById('goal-cl').value) || 0,
     zer: parseFloat(document.getElementById('rm-zer').value) || 0,
+    goalZer: parseFloat(document.getElementById('goal-zer').value) || 0,
     chin: parseFloat(document.getElementById('rm-chin').value) || 0,
-    curl: parseFloat(document.getElementById('rm-curl').value) || 0
+    goalChin: parseFloat(document.getElementById('goal-chin').value) || 0,
+    curl: parseFloat(document.getElementById('rm-curl').value) || 0,
+    goalCurl: parseFloat(document.getElementById('goal-curl').value) || 0
   };
   saveLocalCache();
   runDetailedSkeletalDiagnosis();
@@ -1182,7 +1331,11 @@ function onProfileInput() {
 }
 
 function runDetailedSkeletalDiagnosis() {
-  const { height, weight, span, inseam, femur, tibia, sq, dl, bp, row, cl, zer, chin, curl } = appData.profile;
+  const {
+    height, weight, span, inseam, femur, tibia,
+    sq, dl, bp, row, cl, zer, chin, curl,
+    goalSq, goalDl, goalBp, goalRow, goalCl, goalZer, goalChin, goalCurl
+  } = appData.profile;
   if (height <= 0 || weight <= 0) return;
 
   const apeDiff = span - height;
@@ -1226,7 +1379,7 @@ function runDetailedSkeletalDiagnosis() {
 
   document.getElementById('diag-block-3').innerHTML = `
     <div class="advice-card">
-      <div class="advice-card-title">1. ベンチプレス（現在 ${bp}kg）｜骨格最適化処方</div>
+      <div class="advice-card-title">1. ベンチプレス（現在 ${bp}kg → 目標 ${goalBp}kg）｜骨格最適化処方</div>
       <div class="advice-card-body">
         ・<strong>グリップ幅と軌道：</strong> ${armTag==='short'?'ショートアーム骨格ではナロー〜ミディアム幅（肩幅＋拳1〜1.5個分）が最も出力と肩の安全性が両立します。':'ワイドめのグリップと胸郭ブリッジで挙上距離を短縮し、レッグドライブと連動させてください。'}<br>
         ・<strong>トレーニング改善処方：</strong> 1RMの85〜90%（${Math.round(bp*0.875/2.5)*2.5}kg前後）での3〜4回×5セットを主軸にし、<strong>「クロースグリップベンチ」</strong>と<strong>「ボトム1秒ポーズベンチ」</strong>を組み込んでください。
@@ -1234,15 +1387,15 @@ function runDetailedSkeletalDiagnosis() {
     </div>
 
     <div class="advice-card">
-      <div class="advice-card-title">2. スクワット（現在 ${sq}kg）｜スタンス・重心改善処方</div>
+      <div class="advice-card-title">2. スクワット（現在 ${sq}kg → 目標 ${goalSq}kg）｜スタンス・重心改善処方</div>
       <div class="advice-card-body">
         ・<strong>フォーム最適化：</strong> ${legTag==='upright'?'ハイバーポジション＋肩幅スタンスで胸郭を垂直に保ったまましゃがみ込んでください。':'肩幅よりやや広めのスタンスでつま先を30度外へ向け（またはローバー）、上体の過度な前傾を防いでください。'}<br>
-        ・<strong>トレーニング改善処方：</strong> 主セット（${Math.round(sq*0.85/2.5)*2.5}kg×3〜5回）に加え、<strong>「ポーズスクワット（ボトム2秒静止・${Math.round(sq*0.775/2.5)*2.5}kg）」</strong>と<strong>「ザーチャースクワット（現在 ${zer}kg）」</strong>をローテーションしてください。
+        ・<strong>トレーニング改善処方：</strong> 主セット（${Math.round(sq*0.85/2.5)*2.5}kg×3〜5回）に加え、<strong>「ポーズスクワット（ボトム2秒静止・${Math.round(sq*0.775/2.5)*2.5}kg）」</strong>と<strong>「ザーチャースクワット（現在 ${zer}kg → 目標 ${goalZer}kg）」</strong>をローテーションしてください。
       </div>
     </div>
 
     <div class="advice-card">
-      <div class="advice-card-title">3. デッドリフト（現在 ${dl}kg）｜初動出力＆後方チェーン強化</div>
+      <div class="advice-card-title">3. デッドリフト（現在 ${dl}kg → 目標 ${goalDl}kg）｜初動出力＆後方チェーン強化</div>
       <div class="advice-card-body">
         ・<strong>改善ポイント：</strong> バーを握ったら<strong>「胸を張り、広背筋でバーを脛に引きつけたまま、地面を脚で真下に押し込む（レッグドライブ）」</strong>意識で膝下まで浮かせてください。<br>
         ・<strong>トレーニング改善処方：</strong> <strong>「デフィシットデッドリフト」</strong>と<strong>「ヒップスラスト（${Math.round(dl*0.8/2.5)*2.5}kg前後）」</strong>の追加が効果的です。
@@ -1250,7 +1403,7 @@ function runDetailedSkeletalDiagnosis() {
     </div>
 
     <div class="advice-card">
-      <div class="advice-card-title">4. パワークリーン（現在 ${cl}kg）｜最大筋力を投技の爆発力へ変換</div>
+      <div class="advice-card-title">4. パワークリーン（現在 ${cl}kg → 目標 ${goalCl}kg）｜最大筋力を投技の爆発力へ変換</div>
       <div class="advice-card-body">
         ・<strong>トレーニング改善処方：</strong> 神経系がフレッシュな1種目目に<strong>1RMの80〜85%（${Math.round(cl*0.825/2.5)*2.5}〜${Math.round(cl*0.85/2.5)*2.5}kg）で3回×4〜5セット</strong>を実施し、片脚踏み込み対策として<strong>「シングルレッグクリーン」</strong>を併用してください。
       </div>
@@ -1261,14 +1414,14 @@ function runDetailedSkeletalDiagnosis() {
   const cs = (cl > 0 && sq > 0) ? (cl / sq) : null;
 
   const targets = [
-    { name: 'スクワット', cur: sq, goal: 200 },
-    { name: 'デッドリフト', cur: dl, goal: 220 },
-    { name: 'ベンチプレス', cur: bp, goal: 150 },
-    { name: 'ザーチャーSQ', cur: zer, goal: 150 },
-    { name: 'ベントロウ', cur: row, goal: 120 },
-    { name: 'パワークリーン', cur: cl, goal: 100 },
-    { name: '加重懸垂(荷重)', cur: chin, goal: 50 },
-    { name: 'EZバーカール', cur: curl, goal: 60 }
+    { name: 'スクワット', cur: sq, goal: goalSq },
+    { name: 'デッドリフト', cur: dl, goal: goalDl },
+    { name: 'ベンチプレス', cur: bp, goal: goalBp },
+    { name: 'ザーチャーSQ', cur: zer, goal: goalZer },
+    { name: 'ベントロウ', cur: row, goal: goalRow },
+    { name: 'パワークリーン', cur: cl, goal: goalCl },
+    { name: '加重懸垂(荷重)', cur: chin, goal: goalChin },
+    { name: 'EZバーカール', cur: curl, goal: goalCurl }
   ];
 
   document.getElementById('diag-block-4').innerHTML = `
@@ -1279,26 +1432,32 @@ function runDetailedSkeletalDiagnosis() {
     </div>
 
     <table class="tbl" style="margin-bottom:10px;">
-      <thead><tr><th>種目</th><th>現在1RM</th><th>対体重比</th><th>長期目標</th><th>残り差</th></tr></thead>
+      <thead><tr><th>種目</th><th>現在1RM</th><th>対体重比</th><th>設定目標</th><th>達成度 / 残り</th></tr></thead>
       <tbody>
         ${targets.map(t => {
           const bw = t.cur > 0 ? (t.cur / weight).toFixed(2) + '倍' : '-';
           const rem = Math.max(0, t.goal - t.cur);
-          return `<tr><td><strong>${t.name}</strong></td><td>${t.cur}kg</td><td>${bw}</td><td>${t.goal}kg</td><td style="color:var(--accent); font-weight:800;">${rem === 0 ? '達成！' : 'あと ' + rem + 'kg'}</td></tr>`;
+          const pct = t.goal > 0 ? Math.min(100, Math.round((t.cur / t.goal) * 100)) : 100;
+          return `<tr>
+            <td><strong>${t.name}</strong></td>
+            <td>${t.cur}kg</td>
+            <td>${bw}</td>
+            <td>${t.goal}kg</td>
+            <td style="color:${rem===0?'var(--success)':'var(--accent)'}; font-weight:800;">
+              ${rem === 0 ? '🎉 達成！' : `${pct}% (あと ${rem.toFixed(1)}kg)`}
+            </td>
+          </tr>`;
         }).join('')}
       </tbody>
     </table>
 
     <ul class="list-bullet">
-      <li><strong>Push/Pullバランス（${pp ? pp.toFixed(2) : '-'}）：</strong> 適正域（0.90〜1.15）を維持しながら、ベンチとベントロウ・加重懸垂を並行して引き上げてください。</li>
+      <li><strong>Push/Pullバランス（${pp ? pp.toFixed(2) : '-'}）：</strong> 適正域（0.90〜1.15）を維持しながら、ベンチ ${goalBp}kg とベントロウ ${goalRow}kg・加重懸垂 +${goalChin}kg を並行して引き上げてください。</li>
       <li><strong>下半身前後バランス（SQ/DL比 ${sd ? sd.toFixed(2) : '-'}）：</strong> 適正域（0.80〜0.90）を基準に、比率が高い場合はデッドリフト・ヒップスラスト、低い場合はスクワットの優先度を高めます。</li>
-      <li><strong>瞬発力変換率（CL/SQ比 ${cs ? cs.toFixed(2) : '-'}）：</strong> 0.55〜0.65以上を目指してパワークリーンを伸ばすことで、基礎筋力が競技の爆発力へ直結します。</li>
+      <li><strong>瞬発力変換率（CL/SQ比 ${cs ? cs.toFixed(2) : '-'}）：</strong> 0.55〜0.65以上を目指してパワークリーン ${goalCl}kg を伸ばすことで、基礎筋力が競技の爆発力へ直結します。</li>
     </ul>`;
 }
 
-// =========================================================================
-// TAB 3：メニュー作成
-// =========================================================================
 function renderMenuGenerator() {
   const mode = document.getElementById('menu-mode').value;
   const sub = document.getElementById('menu-sub-filter').value;
@@ -1337,9 +1496,6 @@ function renderMenuGenerator() {
       </div>`;
 }
 
-// =========================================================================
-// TAB 4：HIITタイマー ＆ 完走時ポップアップ記録連携
-// =========================================================================
 let hiitTimer = {
   running: false,
   phase: 'READY',
@@ -1654,9 +1810,6 @@ function saveHiitToWorkoutLog() {
   renderAllViews();
 }
 
-// =========================================================================
-// TAB 5：栄養管理
-// =========================================================================
 function onNutriPhaseChange() {
   const phase = document.getElementById('nutri-phase').value;
   const curWeight = Number(appData.profile.weight) || 75;
@@ -1886,9 +2039,6 @@ function renderNutrition() {
   `;
 }
 
-// =========================================================================
-// ボトムタブ切り替え
-// =========================================================================
 function switchTab(id, btnEl) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
