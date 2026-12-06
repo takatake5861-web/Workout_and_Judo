@@ -60,6 +60,7 @@
   .btn-danger { background: var(--danger); color: #fff; }
   .btn-ghost { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
   .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; }
+  .btn-del { background: rgba(239, 68, 68, 0.2); border: 1px solid var(--danger); color: #fca5a5; padding: 4px 9px; font-size: 11px; border-radius: 6px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 
   .alert-box { padding: 11px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; margin-bottom: 10px; }
   .alert-good { background: rgba(34, 197, 94, 0.16); border: 1px solid var(--success); color: #86efac; }
@@ -70,6 +71,7 @@
   .progress-bar { height: 100%; background: var(--accent); transition: width 0.3s; }
 
   .log-item { background: var(--card-alt); border-radius: 9px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+  .log-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 3px; }
   .log-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
   .hero-box {
@@ -134,22 +136,80 @@
   .macro-box { background: var(--bg); border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); }
   .macro-big { font-size: 22px; font-weight: 900; color: var(--accent); }
 
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(2, 6, 23, 0.84); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: var(--card); border: 2px solid var(--accent); border-radius: 16px;
+    width: 100%; max-width: 440px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+  }
+  .modal-title { font-size: 17px; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 14px; }
+
+  /* ボトムナビ（6タブ：栄養管理の右に「筋トレ履歴」配置） */
   .bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
     background: var(--card); border-top: 1px solid var(--border);
-    display: grid; grid-template-columns: repeat(5, 1fr); height: 64px;
+    display: grid; grid-template-columns: repeat(6, 1fr); height: 64px;
   }
   .nav-btn {
-    background: none; border: none; color: var(--muted); font-size: 10px; font-weight: 700;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
-    padding: 2px;
+    background: none; border: none; color: var(--muted); font-size: 9.5px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+    padding: 2px 1px; white-space: nowrap;
   }
   .nav-btn.active { color: var(--accent); }
-  .nav-ico { font-size: 18px; }
+  .nav-ico { font-size: 17px; }
 </style>
 </head>
 <body>
 
+<!-- HIIT完走時ポップアップモーダル -->
+<div id="hiit-complete-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-title">🏆 HIITトレーニング完走！</div>
+    <div class="modal-sub" id="hiit-modal-summary">今回のトレーニングを「筋トレの記録」に追加しますか？</div>
+
+    <div id="hiit-modal-step1" class="grid-2">
+      <button class="btn btn-success" onclick="showHiitRpeStep()">はい（記録する）</button>
+      <button class="btn btn-ghost" onclick="closeHiitModal()">いいえ（記録しない）</button>
+    </div>
+
+    <div id="hiit-modal-step2" style="display:none;">
+      <div class="fg">
+        <label>今回のHIIT疲労度・強度（10段階評価）</label>
+        <select id="hiit-modal-rpe" onchange="updateHiitModalPreview()">
+          <option value="1">1：超軽め（息が全く上がらない）</option>
+          <option value="2">2：かなり軽め（ウォームアップ程度）</option>
+          <option value="3">3：軽め（余裕を持って完走）</option>
+          <option value="4">4：やや軽め（少し汗ばむ程度）</option>
+          <option value="5">5：中程度（標準的な有酸素運動）</option>
+          <option value="6">6：ややキツい（呼吸が弾む）</option>
+          <option value="7">7：キツい（会話が難しい強度）</option>
+          <option value="8" selected>8：かなりキツい（減量HIIT標準・高心拍）</option>
+          <option value="9">9：非常にキツい（心肺スタミナ追い込み）</option>
+          <option value="10">10：限界オールアウト（無酸素・最大出力）</option>
+        </select>
+      </div>
+
+      <div id="hiit-modal-load-preview" style="background:var(--bg); padding:9px 10px; border-radius:8px; margin-bottom:10px; font-size:12px; color:#86efac;"></div>
+
+      <div class="fg">
+        <label>メモ（任意）</label>
+        <input type="text" id="hiit-modal-note" placeholder="例：エアロバイク全力、最終セットまで維持など">
+      </div>
+
+      <div class="grid-2">
+        <button class="btn btn-primary" onclick="saveHiitToWorkoutLog()">筋トレ記録へ保存</button>
+        <button class="btn btn-ghost" onclick="closeHiitModal()">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 上部固定ヘッダー -->
 <div class="sticky-top">
   <div class="prev-box">
     <div class="prev-title">前回記録: <span id="hdr-ex-name">バックスクワット</span></div>
@@ -168,7 +228,9 @@
 
 <div class="container">
 
-  <!-- TAB 1: 記録＆疲労管理 -->
+  <!-- =========================================================
+       TAB 1: 記録＆疲労管理
+  ========================================================== -->
   <div id="tab-log" class="tab-panel active">
     <div id="top-deload-banner" class="alert-box alert-good"></div>
 
@@ -323,17 +385,11 @@
       <label>7部位別 週間セット数 (MAV適正: 12〜20セット)</label>
       <div id="weekly-volume-bars"></div>
     </div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <span>最近の記録履歴（筋トレ・柔道）</span>
-        <button class="btn btn-danger btn-sm" onclick="clearLocalLogs()">記録初期化</button>
-      </div>
-      <div id="recent-logs-list"></div>
-    </div>
   </div>
 
-  <!-- TAB 2: 骨格診断 & 1repの記録 -->
+  <!-- =========================================================
+       TAB 2: 骨格診断 & 1repの記録
+  ========================================================== -->
   <div id="tab-diag" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -386,7 +442,9 @@
     </div>
   </div>
 
-  <!-- TAB 3: メニュー作成 -->
+  <!-- =========================================================
+       TAB 3: メニュー作成
+  ========================================================== -->
   <div id="tab-menu" class="tab-panel">
     <div class="card">
       <div class="card-hdr"><span>トレーニングメニュー自動作成</span><span class="pill">全種目統合</span></div>
@@ -427,7 +485,9 @@
     <div id="generated-menu-list"></div>
   </div>
 
-  <!-- TAB 4: HIITタイマー -->
+  <!-- =========================================================
+       TAB 4: HIITタイマー
+  ========================================================== -->
   <div id="tab-hiit" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -527,7 +587,9 @@
     </div>
   </div>
 
-  <!-- TAB 5: 栄養管理 -->
+  <!-- =========================================================
+       TAB 5: 栄養管理
+  ========================================================== -->
   <div id="tab-nutrition" class="tab-panel">
     <div class="card">
       <div class="card-hdr">
@@ -581,14 +643,46 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       TAB 6: 筋トレ履歴（一番右側・1件ずつ個別削除対応）
+  ========================================================== -->
+  <div id="tab-history" class="tab-panel">
+    <div class="card">
+      <div class="card-hdr">
+        <span>筋トレ・柔道 記録履歴（個別削除可）</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="pill" id="history-count-badge">0件</span>
+          <button class="btn btn-danger btn-sm" style="padding:3px 8px; font-size:11px;" onclick="clearLocalLogs()">全消去</button>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label>表示種別フィルター</label>
+        <select id="history-filter" onchange="renderHistoryTab()">
+          <option value="ALL">すべて表示（筋トレ・HIIT・柔道）</option>
+          <option value="WORKOUT">筋トレ・HIITのみ表示</option>
+          <option value="JUDO">柔道・寝技・グラップリングのみ表示</option>
+        </select>
+      </div>
+
+      <div style="font-size:11.5px; color:var(--muted); margin-bottom:10px;">
+        ※各記録の右上「🗑 削除」を押すと、端末内から該当1件を削除し、疲労度（ACWR）と栄養管理データを自動で再計算します。
+      </div>
+
+      <div id="history-full-list"></div>
+    </div>
+  </div>
+
 </div>
 
+<!-- ボトムナビゲーション（6タブ：栄養管理の右に「筋トレ履歴」配置） -->
 <nav class="bottom-nav">
   <button class="nav-btn active" onclick="switchTab('log', this)"><span class="nav-ico">📝</span>記録&疲労</button>
   <button class="nav-btn" onclick="switchTab('diag', this)"><span class="nav-ico">🧬</span>骨格&1rep</button>
-  <button class="nav-btn" onclick="switchTab('menu', this)"><span class="nav-ico">📋</span>メニュー作成</button>
-  <button class="nav-btn" onclick="switchTab('hiit', this)"><span class="nav-ico">⏱️</span>HIITタイマー</button>
+  <button class="nav-btn" onclick="switchTab('menu', this)"><span class="nav-ico">📋</span>メニュー</button>
+  <button class="nav-btn" onclick="switchTab('hiit', this)"><span class="nav-ico">⏱️</span>HIIT</button>
   <button class="nav-btn" onclick="switchTab('nutrition', this)"><span class="nav-ico">🥩</span>栄養管理</button>
+  <button class="nav-btn" onclick="switchTab('history', this)"><span class="nav-ico">📜</span>筋トレ履歴</button>
 </nav>
 
 <script>
@@ -639,7 +733,7 @@ const FULL_CATALOG = [
   { mode: 'hiit', sub: 'anaerobic', name: 'スレッドプッシュ / ジャンピングランジ', part: '足', ref: '', pct: 0, reps: '20秒全力 : 40秒休憩', sets: 8, rest: 40, freq: '週1回', note: '試合終盤でも落ちない無酸素性下肢パワーの養成' }
 ];
 
-const LOCAL_STORE_KEY = 'judo_workout_github_public_v1';
+const LOCAL_STORE_KEY = 'judo_workout_github_public_v2';
 let appData = {
   profile: { height: 170, weight: 75, span: 170, inseam: 78, femur: 35, tibia: 32, sq: 120, dl: 140, bp: 95, row: 85, cl: 65, zer: 90, chin: 20, curl: 40 },
   logs: [],
@@ -702,13 +796,17 @@ function applyProfileToInputs() {
 
 function renderAllViews() {
   onWorkoutExChange();
-  renderFatigueAndLogs();
+  renderFatigueMonitor();
+  renderHistoryTab();
   runDetailedSkeletalDiagnosis();
   renderMenuGenerator();
   renderNutrition();
   resetHiitTimer();
 }
 
+// =========================================================================
+// TAB 1：筋トレ・柔道記録 ＆ 疲労・ディロード判定
+// =========================================================================
 let restSec = 120;
 let restInterval = null;
 
@@ -913,15 +1011,7 @@ function submitJudo() {
   renderAllViews();
 }
 
-function clearLocalLogs() {
-  if (!confirm('端末内に保存された筋トレ・柔道ログをリセットしますか？')) return;
-  appData.logs = [];
-  appData.judoLogs = [];
-  saveLocalCache();
-  renderAllViews();
-}
-
-function renderFatigueAndLogs() {
+function renderFatigueMonitor() {
   const now = new Date();
   const diffDays = (dStr) => {
     const dt = new Date(dStr);
@@ -985,26 +1075,89 @@ function renderFatigueAndLogs() {
       <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;"></div></div>
     </div>`;
   }).join('');
-
-  const combined = [
-    ...appData.logs.map(l => ({ ...l, isJudo: false })),
-    ...appData.judoLogs.map(j => ({ ...j, isJudo: true }))
-  ].reverse().slice(0, 15);
-
-  document.getElementById('recent-logs-list').innerHTML = combined.length === 0
-    ? '<div class="log-sub">まだ記録がありません。上のフォームから筋トレ・柔道の練習を記録してください。</div>'
-    : combined.map(item => {
-        if (!item.isJudo) {
-          return `<div class="log-item"><strong>[${item.part}] ${item.exName}</strong> : ${item.weight}kg × ${item.reps}回 × ${item.sets}set<div class="log-sub">${item.date} | RPE ${item.rpe} | 負荷 ${item.srpe} ${item.note ? '| '+item.note : ''}</div></div>`;
-        } else {
-          const repInfo = item.minPerRep > 0 ? `${item.minPerRep}分×${item.totalReps}本 (${item.duration}分)`
-            : item.totalReps > 0 ? `${item.totalReps}本 (${item.duration}分)`
-            : `${item.duration}分`;
-          return `<div class="log-item" style="border-left:3px solid var(--success);"><strong>${item.type}</strong> : ${repInfo} (強度 ${item.rpe}/10)<div class="log-sub">${item.date} | 負荷 ${item.srpe} ${item.note ? '| '+item.note : ''}</div></div>`;
-        }
-      }).join('');
 }
 
+// =========================================================================
+// TAB 6：筋トレ履歴（個別削除ボタン付き）
+// =========================================================================
+function renderHistoryTab() {
+  const filter = document.getElementById('history-filter').value;
+  let items = [];
+
+  if (filter === 'ALL' || filter === 'WORKOUT') {
+    appData.logs.forEach((l, idx) => {
+      items.push({ ...l, isJudo: false, localIdx: idx });
+    });
+  }
+  if (filter === 'ALL' || filter === 'JUDO') {
+    appData.judoLogs.forEach((j, idx) => {
+      items.push({ ...j, isJudo: true, localIdx: idx });
+    });
+  }
+
+  items.reverse();
+  document.getElementById('history-count-badge').textContent = `${items.length}件`;
+
+  const container = document.getElementById('history-full-list');
+  if (items.length === 0) {
+    container.innerHTML = '<div class="log-sub">該当する記録がありません。「記録&疲労」または「HIIT」タブからトレーニングを記録してください。</div>';
+    return;
+  }
+
+  container.innerHTML = items.map(item => {
+    const delBtn = `<button class="btn-del" onclick="deleteSingleHistory(${item.isJudo}, ${item.localIdx})">🗑 削除</button>`;
+
+    if (!item.isJudo) {
+      const loadStr = item.weight > 0
+        ? `${item.weight}kg × ${item.reps}回 × ${item.sets}set`
+        : `${item.sets}set (${item.duration || 0}分)`;
+      return `<div class="log-item">
+        <div class="log-item-top">
+          <strong>[${item.part}] ${item.exName}</strong>
+          ${delBtn}
+        </div>
+        <div>${loadStr}</div>
+        <div class="log-sub">${item.date} | RPE ${item.rpe} | 疲労負荷 ${item.srpe} ${item.note ? '| ' + item.note : ''}</div>
+      </div>`;
+    } else {
+      const repInfo = item.minPerRep > 0 ? `${item.minPerRep}分×${item.totalReps}本 (${item.duration}分)`
+        : item.totalReps > 0 ? `${item.totalReps}本 (${item.duration}分)`
+        : `${item.duration}分`;
+      return `<div class="log-item" style="border-left:3px solid var(--success);">
+        <div class="log-item-top">
+          <strong>${item.type}</strong>
+          ${delBtn}
+        </div>
+        <div>${repInfo} (強度 ${item.rpe}/10)</div>
+        <div class="log-sub">${item.date} | 疲労負荷 ${item.srpe} ${item.note ? '| ' + item.note : ''}</div>
+      </div>`;
+    }
+  }).join('');
+}
+
+function deleteSingleHistory(isJudo, localIdx) {
+  if (!confirm('このトレーニング記録を1件削除しますか？\n（※削除後、疲労度と栄養データも自動で再計算されます）')) return;
+
+  if (isJudo) {
+    if (localIdx >= 0 && localIdx < appData.judoLogs.length) appData.judoLogs.splice(localIdx, 1);
+  } else {
+    if (localIdx >= 0 && localIdx < appData.logs.length) appData.logs.splice(localIdx, 1);
+  }
+  saveLocalCache();
+  renderAllViews();
+}
+
+function clearLocalLogs() {
+  if (!confirm('保存されているすべての筋トレ・柔道ログを削除しますか？')) return;
+  appData.logs = [];
+  appData.judoLogs = [];
+  saveLocalCache();
+  renderAllViews();
+}
+
+// =========================================================================
+// TAB 2：骨格診断 & 1repの記録
+// =========================================================================
 function onProfileInput() {
   appData.profile = {
     height: parseFloat(document.getElementById('in-height').value) || 170,
@@ -1143,6 +1296,9 @@ function runDetailedSkeletalDiagnosis() {
     </ul>`;
 }
 
+// =========================================================================
+// TAB 3：メニュー作成
+// =========================================================================
 function renderMenuGenerator() {
   const mode = document.getElementById('menu-mode').value;
   const sub = document.getElementById('menu-sub-filter').value;
@@ -1181,6 +1337,9 @@ function renderMenuGenerator() {
       </div>`;
 }
 
+// =========================================================================
+// TAB 4：HIITタイマー ＆ 完走時ポップアップ記録連携
+// =========================================================================
 let hiitTimer = {
   running: false,
   phase: 'READY',
@@ -1327,7 +1486,7 @@ function renderHiitStage() {
 
   const displaySet = hiitTimer.phase === 'REST' ? Math.min(hiitTimer.totalSets, hiitTimer.curSet + 1) : hiitTimer.curSet;
   nextEx.textContent = hiitTimer.phase === 'DONE'
-    ? '完了！栄養管理タブで本日のタンパク質＆クレアチン摂取量を確認してください'
+    ? '完了！筋トレ記録へ追加すると疲労度（ACWR）へ自動合算されます'
     : `種目 (${displaySet}セット目): ${getHiitExerciseLabel(displaySet)}`;
 }
 
@@ -1375,6 +1534,9 @@ function stepHiitPhase() {
       hiitTimer.secLeft = 0;
       pauseHiitTimer();
       playHiitCue('done');
+      renderHiitStage();
+      openHiitCompleteModal();
+      return;
     } else {
       hiitTimer.phase = 'REST';
       hiitTimer.secLeft = rest;
@@ -1409,6 +1571,92 @@ function resetHiitTimer() {
   renderHiitStage();
 }
 
+function getHiitSessionMeta() {
+  const purpose = document.getElementById('hiit-purpose-select').value;
+  const workSec = Number(document.getElementById('hiit-work-sec').value) || 30;
+  const restSecVal = Number(document.getElementById('hiit-rest-sec').value) || 30;
+  const sets = Number(document.getElementById('hiit-total-sets').value) || 8;
+  const totalSec = (workSec + restSecVal) * sets;
+  const durationMin = Math.max(1, Math.round(totalSec / 60));
+
+  const titleMap = {
+    fatloss: 'HIIT（減量・体脂肪燃焼）',
+    stamina: 'HIIT（心肺・試合スタミナ）',
+    anaerobic: 'HIIT（無酸素性パワー）',
+    tabata: 'HIIT（タバタ式追い込み）'
+  };
+  const defaultRpeMap = { fatloss: 8, stamina: 9, anaerobic: 10, tabata: 10 };
+
+  return {
+    purpose,
+    exName: titleMap[purpose] || 'HIITコンディショニング',
+    workSec,
+    restSec: restSecVal,
+    sets,
+    durationMin,
+    defaultRpe: defaultRpeMap[purpose] || 8
+  };
+}
+
+function openHiitCompleteModal() {
+  const meta = getHiitSessionMeta();
+  document.getElementById('hiit-modal-summary').innerHTML =
+    `<strong>${meta.exName}</strong>（${meta.workSec}秒:${meta.restSec}秒 × ${meta.sets}セット ／ 約${meta.durationMin}分）を完走しました！<br>トレーニングを「筋トレの記録」に追加しますか？`;
+  document.getElementById('hiit-modal-step1').style.display = 'grid';
+  document.getElementById('hiit-modal-step2').style.display = 'none';
+  document.getElementById('hiit-modal-rpe').value = meta.defaultRpe;
+  document.getElementById('hiit-modal-note').value = '';
+  document.getElementById('hiit-complete-modal').classList.add('open');
+}
+
+function closeHiitModal() {
+  document.getElementById('hiit-complete-modal').classList.remove('open');
+}
+
+function showHiitRpeStep() {
+  document.getElementById('hiit-modal-step1').style.display = 'none';
+  document.getElementById('hiit-modal-step2').style.display = 'block';
+  updateHiitModalPreview();
+}
+
+function updateHiitModalPreview() {
+  const meta = getHiitSessionMeta();
+  const rpe = Number(document.getElementById('hiit-modal-rpe').value) || 8;
+  const srpe = Math.round(meta.durationMin * rpe);
+  document.getElementById('hiit-modal-load-preview').innerHTML =
+    `追加される疲労負荷（sRPE）: <strong>${srpe}</strong>（所要 ${meta.durationMin}分 × 疲労度 ${rpe}/10）<br><span style="font-size:11px; color:#cbd5e1;">※「記録&疲労」のACWR・ディロード判定へ即時合算されます</span>`;
+}
+
+function saveHiitToWorkoutLog() {
+  const meta = getHiitSessionMeta();
+  const rpe = Number(document.getElementById('hiit-modal-rpe').value) || 8;
+  const userNote = document.getElementById('hiit-modal-note').value.trim();
+  const autoDetail = `${meta.workSec}s:${meta.restSec}s×${meta.sets}set (${meta.durationMin}分)`;
+
+  const entry = {
+    date: todayStr(),
+    exName: meta.exName,
+    part: '全身・競技連動',
+    goal: 'HIITコンディショニング',
+    weight: 0,
+    reps: meta.workSec,
+    sets: meta.sets,
+    rpe: rpe,
+    rest: meta.restSec,
+    duration: meta.durationMin,
+    srpe: Math.round(meta.durationMin * rpe),
+    note: userNote ? `${autoDetail} / ${userNote}` : autoDetail
+  };
+
+  closeHiitModal();
+  appData.logs.push(entry);
+  saveLocalCache();
+  renderAllViews();
+}
+
+// =========================================================================
+// TAB 5：栄養管理
+// =========================================================================
 function onNutriPhaseChange() {
   const phase = document.getElementById('nutri-phase').value;
   const curWeight = Number(appData.profile.weight) || 75;
@@ -1588,7 +1836,7 @@ function renderNutrition() {
     phase === 'normal' ? '通常期・維持' : `${phaseLabelMap[phase]} (残り${daysRemaining}日)`;
 
   const activityLine = isTrainingDay
-    ? `筋トレ ${dayWorkouts.length}種目（負荷 ${Math.round(wLoad)}） ＋ 柔道 ${dayJudos.length}件（負荷 ${Math.round(jLoad)}） ／ 合計負荷 <strong>${totalDayLoad}</strong>`
+    ? `筋トレ・HIIT ${dayWorkouts.length}件（負荷 ${Math.round(wLoad)}） ＋ 柔道 ${dayJudos.length}件（負荷 ${Math.round(jLoad)}） ／ 合計負荷 <strong>${totalDayLoad}</strong>`
     : '本日の記録なし（オフ日・休養日係数で算出）';
 
   const creatineGuide = isTrainingDay
@@ -1638,6 +1886,9 @@ function renderNutrition() {
   `;
 }
 
+// =========================================================================
+// ボトムタブ切り替え
+// =========================================================================
 function switchTab(id, btnEl) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -1647,6 +1898,7 @@ function switchTab(id, btnEl) {
   if (id === 'diag') runDetailedSkeletalDiagnosis();
   if (id === 'menu') renderMenuGenerator();
   if (id === 'nutrition') renderNutrition();
+  if (id === 'history') renderHistoryTab();
 }
 </script>
 </body>
