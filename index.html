@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>柔道×筋トレ 科学的トレーニング＆疲労管理</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --card-alt: #273549;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+    --success: #22c55e; --warn: #f59e0b; --danger: #ef4444; --border: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 82px; font-size: 14px; line-height: 1.5; }
+
+  .sticky-top {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border); padding: 10px 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .prev-record-box { flex: 1; font-size: 12px; }
+  .prev-record-title { color: var(--accent); font-weight: bold; font-size: 11px; }
+  .prev-record-val { color: var(--text); font-weight: 600; margin-top: 2px; }
+
+  .timer-box {
+    background: var(--card-alt); border: 1px solid var(--accent); border-radius: 10px;
+    padding: 6px 12px; text-align: center; min-width: 115px;
+  }
+  .timer-display { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .timer-display.running { color: var(--success); }
+  .timer-display.done { color: var(--warn); animation: pulse 1s infinite; }
+  .timer-controls { display: flex; gap: 4px; justify-content: center; margin-top: 2px; }
+  .timer-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); font-size: 10px; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+
+  .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; color: var(--accent); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--card-alt); color: var(--text); font-weight: 600; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .form-group { margin-bottom: 10px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 9px 10px; border-radius: 8px; font-size: 14px;
+  }
+
+  .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .btn-primary { background: var(--accent); color: #0f172a; }
+  .btn-success { background: var(--success); color: #0f172a; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; }
+
+  .status-box { padding: 12px; border-radius: 8px; font-weight: 600; font-size: 13px; margin-bottom: 10px; }
+  .status-good { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--success); color: #86efac; }
+  .status-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fca5a5; }
+
+  .progress-wrap { background: var(--bg); border-radius: 99px; height: 8px; overflow: hidden; margin-top: 6px; }
+  .progress-bar { height: 100%; background: var(--accent); }
+
+  .log-item { background: var(--card-alt); border-radius: 8px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+  .log-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .diag-hero {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(34, 197, 94, 0.12));
+    border: 1px solid var(--accent); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  }
+  .diag-hero-tag { font-size: 11px; color: var(--accent); font-weight: 700; }
+  .diag-hero-title { font-size: 16px; font-weight: 800; color: var(--text); margin: 4px 0; }
+  .diag-metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .diag-metric-chip { background: var(--bg); padding: 6px 8px; border-radius: 6px; text-align: center; }
+  .diag-metric-chip .val { font-size: 14px; font-weight: 800; color: var(--accent); }
+  .diag-metric-chip .lbl { font-size: 10px; color: var(--muted); }
+
+  .compat-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+  .compat-table th, .compat-table td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+  .compat-table th { color: var(--muted); font-size: 11px; }
+  .mark-double { color: var(--success); font-weight: 900; font-size: 15px; }
+  .mark-single { color: var(--accent); font-weight: 800; font-size: 14px; }
+  .mark-tri { color: var(--warn); font-weight: 800; font-size: 14px; }
+
+  .advice-list { list-style: none; padding-left: 0; }
+  .advice-list li { position: relative; padding-left: 16px; margin-bottom: 8px; font-size: 12.5px; color: #e2e8f0; }
+  .advice-list li::before { content: "▸"; position: absolute; left: 0; color: var(--accent); font-weight: bold; }
+
+  .ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .ratio-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+  .ratio-val { font-size: 16px; font-weight: 800; }
+  .ratio-status { font-size: 10px; font-weight: 700; margin-top: 2px; }
+
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr); height: 62px;
+  }
+  .nav-item {
+    background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-icon { font-size: 18px; }
+</style>
+</head>
+<body>
+
+<div class="sticky-top">
+  <div class="prev-record-box">
+    <div class="prev-record-title">前回の記録 (<span id="hdr-ex-name">バックスクワット</span>)</div>
+    <div class="prev-record-val" id="hdr-prev-val">初回 (端末内自動保存)</div>
+  </div>
+  <div class="timer-box">
+    <div class="timer-display" id="timer-display">02:00</div>
+    <div class="timer-controls">
+      <button class="timer-btn" onclick="startTimer()">開始</button>
+      <button class="timer-btn" onclick="pauseTimer()">停止</button>
+      <button class="timer-btn" onclick="resetTimer()">リセット</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- TAB 1: 記録 & タイマー -->
+  <div id="tab-log" class="tab-content active">
+    <div id="top-deload-banner" class="status-box status-good"></div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>筋トレ記録</span>
+        <span class="badge">端末内保存</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>部位で絞り込み</label>
+          <select id="log-part-filter" onchange="filterExerciseDropdown()">
+            <option value="ALL">すべて</option>
+            <option value="胸">胸</option>
+            <option value="背中">背中</option>
+            <option value="足">足</option>
+            <option value="肩">肩</option>
+            <option value="腕">腕</option>
+            <option value="腹筋">腹筋</option>
+            <option value="全身・競技連動">全身・競技連動</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>トレーニング目的</label>
+          <select id="log-goal" onchange="onGoalChange()">
+            <option value="最大筋力向上">最大筋力向上 (85% / 休憩3分)</option>
+            <option value="筋肥大" selected>筋肥大 (75% / 休憩2分)</option>
+            <option value="瞬発力・パワー">瞬発力・パワー (60% / 休憩3分)</option>
+            <option value="プライオメトリクス">プライオメトリクス (休憩2分)</option>
+            <option value="筋持久力">筋持久力 (50% / 休憩1分)</option>
+            <option value="モビリティ">モビリティ (休憩45秒)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>種目選択</label>
+        <select id="log-exercise" onchange="onExerciseChange()"></select>
+      </div>
+
+      <div id="1rm-suggest-banner" style="background:var(--bg); padding:8px 10px; border-radius:8px; margin-bottom:10px; font-size:12px; color:#bae6fd;"></div>
+
+      <div class="grid-3">
+        <div class="form-group"><label>重量 (kg)</label><input type="number" id="log-weight" step="0.5"></div>
+        <div class="form-group"><label>レップ数</label><input type="number" id="log-reps" value="8"></div>
+        <div class="form-group"><label>セット数</label><input type="number" id="log-sets" value="1"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group"><label>RPE (1〜10)</label><input type="number" id="log-rpe" min="1" max="10" step="0.5" value="8"></div>
+        <div class="form-group"><label>休憩設定 (秒)</label><input type="number" id="log-rest" value="120"></div>
+      </div>
+
+      <div class="form-group">
+        <label>メモ</label>
+        <input type="text" id="log-note" placeholder="フォーム意識・グリップ幅など">
+      </div>
+
+      <button class="btn btn-primary" onclick="submitWorkout()">記録を保存＆タイマー開始</button>
+    </div>
+
+    <!-- 柔道・寝技・グラップリング記録 -->
+    <div class="card">
+      <div class="card-title">
+        <span>柔道・寝技・グラップリング記録</span>
+        <span class="badge">sRPE統合</span>
+      </div>
+
+      <div class="form-group">
+        <label>種別を選択</label>
+        <select id="judo-type" onchange="onJudoTypeChange()">
+          <option value="乱取稽古">乱取稽古（立ち技・何分×何本）</option>
+          <option value="打込・技研究">打込・技研究（合計本数）</option>
+          <option value="寝技">寝技（何分×何本）</option>
+          <option value="グラップリング">グラップリング（何分×何本）</option>
+          <option value="坂道ダッシュ・400m">坂道ダッシュ・400m</option>
+          <option value="四股踏み・体幹">四股踏み・体幹</option>
+          <option value="握力測定">握力測定</option>
+        </select>
+      </div>
+
+      <div id="judo-round-fields" class="grid-3">
+        <div class="form-group"><label>1本の分数 (分)</label><input type="number" id="judo-min-per-rep" step="0.5" value="4" oninput="calcJudoLoadPreview()"></div>
+        <div class="form-group"><label>合計本数 (本)</label><input type="number" id="judo-round-reps" value="6" oninput="calcJudoLoadPreview()"></div>
+        <div class="form-group"><label>合計時間 (分)</label><input type="number" id="judo-total-min" value="24" oninput="calcJudoLoadPreview()"></div>
+      </div>
+
+      <div id="judo-uchikomi-fields" class="grid-2" style="display:none;">
+        <div class="form-group"><label>打ち込み合計本数 (本)</label><input type="number" id="judo-uchikomi-reps" value="100" oninput="calcJudoLoadPreview()"></div>
+        <div class="form-group"><label>実働時間目安 (分)</label><input type="number" id="judo-uchikomi-min" value="20" oninput="calcJudoLoadPreview()"></div>
+      </div>
+
+      <div class="form-group">
+        <label>今回の練習強度・疲労度（10段階 ／ 5＝いつもの練習）</label>
+        <select id="judo-rpe" onchange="calcJudoLoadPreview()">
+          <option value="1">1：超軽め（ストレッチ・完全調整）</option>
+          <option value="2">2：かなり軽め（息が上がらない流し）</option>
+          <option value="3">3：軽め（技術確認中心・疲労なし）</option>
+          <option value="4">4：やや軽め（いつもより少し余裕あり）</option>
+          <option value="5" selected>5：いつもの練習（通常の基準強度）</option>
+          <option value="6">6：ややキツい（息が上がる本数が多い）</option>
+          <option value="7">7：キツい（翌日少し筋肉痛・張りが残る）</option>
+          <option value="8">8：かなりキツい（高強度・出稽古レベル）</option>
+          <option value="9">9：非常にキツい（限界近くまで追い込み）</option>
+          <option value="10">10：限界オールアウト（試合並みの最大疲労）</option>
+        </select>
+      </div>
+
+      <div id="judo-load-preview" style="background:var(--bg); padding:8px 10px; border-radius:8px; margin-bottom:10px; font-size:12px; color:#86efac;">
+        算出sRPE負荷: <strong>120</strong> (4分 × 6本 × 強度5)
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group"><label>握力 右(kg / 任意)</label><input type="number" id="judo-grip-r" step="0.1" placeholder="任意"></div>
+        <div class="form-group"><label>握力 左(kg / 任意)</label><input type="number" id="judo-grip-l" step="0.1" placeholder="任意"></div>
+      </div>
+      <div class="form-group"><label>メモ</label><input type="text" id="judo-note" placeholder="技の感触や疲労感"></div>
+      <button class="btn btn-success" onclick="submitJudo()">柔道・握力を保存</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>最近の記録</span>
+        <button class="btn btn-danger btn-sm" onclick="resetAllLogs()">記録リセット</button>
+      </div>
+      <div id="recent-logs-list"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: メニュー生成 -->
+  <div id="tab-menu" class="tab-content">
+    <div class="card">
+      <div class="card-title"><span>論文ベース・メニュー自動生成</span><span class="badge">7部位×6領域</span></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>1. 目的を選択</label>
+          <select id="gen-goal" onchange="generateMenu()">
+            <option value="筋肥大">筋肥大 (Pelland / Schoenfeld)</option>
+            <option value="最大筋力向上">最大筋力向上 (Pelland / ACSM)</option>
+            <option value="瞬発力・パワー">瞬発力・RFD (ACSM)</option>
+            <option value="プライオメトリクス">プライオメトリクス (Ramírez-Campillo)</option>
+            <option value="筋持久力">筋持久力 (Schoenfeld / ACSM)</option>
+            <option value="モビリティ">モビリティ (Thomas / Behm)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>2. 狙いたい部位を選択</label>
+          <select id="gen-part" onchange="generateMenu()">
+            <option value="胸">胸</option>
+            <option value="背中">背中</option>
+            <option value="足" selected>足</option>
+            <option value="肩">肩</option>
+            <option value="腕">腕</option>
+            <option value="腹筋">腹筋</option>
+            <option value="全身・競技連動">全身・競技連動</option>
+            <option value="ALL">全部位まとめ</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="generateMenu()">科学的メニューを生成する</button>
+    </div>
+    <div id="generated-menu-result"></div>
+  </div>
+
+  <!-- TAB 3: 疲労・ディロード週モニター -->
+  <div id="tab-fatigue" class="tab-content">
+    <div class="card">
+      <div class="card-title"><span>ACWR疲労・ディロード自動判定</span><span class="badge">リアルタイム算出</span></div>
+      <div id="deload-status-card" class="status-box status-good"></div>
+      <div class="grid-3" style="text-align:center;">
+        <div style="background:var(--bg); padding:10px; border-radius:8px;">
+          <div class="log-sub">直近7日負荷</div>
+          <div style="font-size:17px; font-weight:800;" id="val-acute">0</div>
+        </div>
+        <div style="background:var(--bg); padding:10px; border-radius:8px;">
+          <div class="log-sub">28日週平均</div>
+          <div style="font-size:17px; font-weight:800;" id="val-chronic">0</div>
+        </div>
+        <div style="background:var(--bg); padding:10px; border-radius:8px;">
+          <div class="log-sub">ACWR比率</div>
+          <div style="font-size:17px; font-weight:800; color:var(--accent);" id="val-acwr">0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>7部位別 週間セット数 (MAV: 12〜20セット)</span></div>
+      <div id="weekly-volume-bars"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: 骨格・1RM診断 -->
+  <div id="tab-profile" class="tab-content">
+    <div class="card">
+      <div class="card-title">
+        <span>身体骨格＆1RM入力（端末自動保存）</span>
+        <button class="btn btn-primary btn-sm" onclick="saveProfileLocal()">保存＆診断更新</button>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label>身長 (cm)</label><input type="number" id="prof-height" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>体重 (kg)</label><input type="number" id="prof-weight" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>ウイングスパン (cm)</label><input type="number" id="prof-span" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>股下 (cm)</label><input type="number" id="prof-inseam" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>大腿骨長 (cm)</label><input type="number" id="prof-femur" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>脛骨長 (cm)</label><input type="number" id="prof-tibia" oninput="saveProfileLocal()"></div>
+      </div>
+
+      <label>主要5種目 現在1RM (kg)</label>
+      <div class="grid-3">
+        <div class="form-group"><label>スクワット</label><input type="number" step="0.5" id="diag-rm-sq" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>デッドリフト</label><input type="number" step="0.5" id="diag-rm-dl" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>ベンチプレス</label><input type="number" step="0.5" id="diag-rm-bp" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>ベントオーバーロウ</label><input type="number" step="0.5" id="diag-rm-row" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>パワークリーン</label><input type="number" step="0.5" id="diag-rm-cl" oninput="saveProfileLocal()"></div>
+        <div class="form-group"><label>&nbsp;</label><button class="btn btn-success btn-sm" style="width:100%; height:38px;" onclick="saveProfileLocal()">診断更新</button></div>
+      </div>
+    </div>
+
+    <div class="card"><div class="card-title"><span>1. 骨格タイプ総合プロファイル</span></div><div id="diag-block-1"></div></div>
+    <div class="card"><div class="card-title"><span>2. 種目別・骨格相性マトリクス</span></div><div id="diag-block-2"></div></div>
+    <div class="card"><div class="card-title"><span>3. パーソナライズド・フォーム最適化</span></div><div id="diag-block-3"></div></div>
+    <div class="card"><div class="card-title"><span>4. 1RM筋力バランス＆優先強化ポイント</span></div><div id="diag-block-4"></div></div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="switchTab('log', this)"><span class="nav-icon">⏱️</span>記録&タイマー</button>
+  <button class="nav-item" onclick="switchTab('menu', this)"><span class="nav-icon">📋</span>メニュー生成</button>
+  <button class="nav-item" onclick="switchTab('fatigue', this)"><span class="nav-icon">📊</span>疲労・ディロード</button>
+  <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">🧬</span>骨格・1RM診断</button>
+</nav>
+
+<script>
+const STORAGE_KEY = 'judo_strength_app_standalone_v1';
+
+const defaultCatalog = [
+  { name: 'ベンチプレス(ナロー)', part: '胸', goal: '最大筋力向上', ref: 'bp', pct: 0.85, reps: '3〜5回', sets: '5セット', rest: 180, freq: '週2回', mechanism: '上腕三頭筋と大胸筋の連動による押し出し出力最大化' },
+  { name: 'インクラインダンベルプレス', part: '胸', goal: '筋肥大', ref: 'bp', pct: 0.32, reps: '8〜12回', sets: '4セット', rest: 120, freq: '週2回', mechanism: '大胸筋鎖骨部の機械的張力とストレッチ刺激' },
+  { name: 'ディップス', part: '胸', goal: '筋肥大', ref: 'bp', pct: 0, reps: '8〜12回', sets: '4セット', rest: 120, freq: '週2回', mechanism: '大胸筋下部・三頭筋・前鋸筋の連動強化' },
+  { name: 'プライオプッシュアップ', part: '胸', goal: 'プライオメトリクス', ref: 'bp', pct: 0, reps: '5〜8回', sets: '4セット', rest: 120, freq: '週1〜2回', mechanism: '組手・差し手争いにおける爆発的伸展速度向上' },
+  { name: '大胸筋・前鋸筋モビリティフロー', part: '胸', goal: 'モビリティ', ref: '', pct: 0, reps: '動的10回/静的30秒', sets: '2セット', rest: 45, freq: '毎日', mechanism: '肩甲骨外転・上方回旋の可動域確保' },
+
+  { name: 'デッドリフト', part: '背中', goal: '最大筋力向上', ref: 'dl', pct: 0.85, reps: '3〜5回', sets: '4セット', rest: 180, freq: '週1〜2回', mechanism: 'ポステリアチェーン全体の最大発揮筋力向上' },
+  { name: 'ベントオーバーロウ', part: '背中', goal: '筋肥大', ref: 'row', pct: 0.75, reps: '8〜10回', sets: '4セット', rest: 120, freq: '週2回', mechanism: '広背筋・僧帽筋中下部の水平引き出力と体幹安定' },
+  { name: '加重懸垂(自重+荷重)', part: '背中', goal: '最大筋力向上', ref: 'row', pct: 0, reps: '5〜8回', sets: '4セット', rest: 150, freq: '週2回', mechanism: '垂直引き動作の最大筋力と引き手力強化' },
+  { name: '道着/タオル懸垂(持久)', part: '背中', goal: '筋持久力', ref: '', pct: 0, reps: '限界-1回', sets: '3セット', rest: 60, freq: '週2回', mechanism: '前腕屈筋群・小指薬指の把持持久力向上' },
+  { name: '胸椎伸展・広背筋モビリティ', part: '背中', goal: 'モビリティ', ref: '', pct: 0, reps: '動的12回/静的30秒', sets: '2セット', rest: 45, freq: '毎日', mechanism: '胸椎伸展可動域の拡大による腰椎負担軽減' },
+
+  { name: 'バックスクワット', part: '足', goal: '最大筋力向上', ref: 'sq', pct: 0.85, reps: '3〜5回', sets: '5セット', rest: 180, freq: '週2回', mechanism: '下肢伸展筋群の最大神経系動員と出力向上' },
+  { name: 'ザーチャースクワット', part: '足', goal: '筋肥大', ref: 'sq', pct: 0.70, reps: '6〜10回', sets: '4セット', rest: 120, freq: '週1〜2回', mechanism: '前面荷重による体幹剛性と抱え込み出力の強化' },
+  { name: 'ブルガリアンスクワット', part: '足', goal: '筋肥大', ref: 'sq', pct: 0.30, reps: '8〜12回(片脚)', sets: '3セット', rest: 90, freq: '週2回', mechanism: '片脚支持での股関節・膝関節の安定性と左右差是正' },
+  { name: 'スピードスクワット', part: '足', goal: '瞬発力・パワー', ref: 'sq', pct: 0.60, reps: '3〜5回(最速)', sets: '5セット', rest: 180, freq: '週1〜2回', mechanism: 'RFD（力の立ち上がり速度）と切り返し速度の最大化' },
+  { name: 'デプスジャンプ/ドロップジャンプ', part: '足', goal: 'プライオメトリクス', ref: '', pct: 0, reps: '5〜6回(接地最短)', sets: '4セット', rest: 120, freq: '週1〜2回', mechanism: '伸張反射（SSC）と足関節スティフネスの向上' },
+  { name: '四股踏みスクワット', part: '足', goal: '筋持久力', ref: '', pct: 0, reps: '15〜20回', sets: '3セット', rest: 60, freq: '週2〜3回', mechanism: '内転筋群の柔軟性と低重心での踏ん張り持久力' },
+  { name: '90/90ヒップスイッチ・腸腰筋ストレッチ', part: '足', goal: 'モビリティ', ref: '', pct: 0, reps: '左右10回', sets: '2セット', rest: 45, freq: '毎日', mechanism: '股関節内旋・外旋可動域の確保' },
+
+  { name: 'オーバーヘッドプレス', part: '肩', goal: '最大筋力向上', ref: 'bp', pct: 0.55, reps: '5〜6回', sets: '4セット', rest: 150, freq: '週1〜2回', mechanism: '体幹固定下での垂直押し出しと肩甲帯安定' },
+  { name: 'サイドレイズ', part: '肩', goal: '筋肥大', ref: '', pct: 0, reps: '12〜15回', sets: '4セット', rest: 60, freq: '週2回', mechanism: '三角筋中部の代謝ストレスと筋肥大刺激' },
+  { name: 'フェイスプル', part: '肩', goal: '筋持久力', ref: '', pct: 0, reps: '15〜20回', sets: '3セット', rest: 60, freq: '週2〜3回', mechanism: '腱板（ローテーターカフ）と僧帽筋下部の障害予防' },
+  { name: 'ウォールスライド・肩甲骨モビリティ', part: '肩', goal: 'モビリティ', ref: '', pct: 0, reps: '12回', sets: '2セット', rest: 45, freq: '毎日', mechanism: '肩甲上腕リズムの改善' },
+
+  { name: 'EZバーカール', part: '腕', goal: '筋肥大', ref: '', pct: 0, reps: '8〜12回', sets: '4セット', rest: 90, freq: '週2回', mechanism: '上腕二頭筋・上腕筋の引きつけ出力強化' },
+  { name: 'クロースグリップベンチプレス', part: '腕', goal: '最大筋力向上', ref: 'bp', pct: 0.78, reps: '5〜8回', sets: '4セット', rest: 150, freq: '週1〜2回', mechanism: '上腕三頭筋の高張力負荷によるロックアウト強化' },
+  { name: 'ファーマーズウォーク(前腕・握力)', part: '腕', goal: '筋持久力', ref: '', pct: 0, reps: '30〜40m歩行', sets: '4セット', rest: 90, freq: '週2回', mechanism: '握力持久力と歩行中の体幹側方安定性' },
+
+  { name: 'ハンギングレッグレイズ', part: '腹筋', goal: '筋肥大', ref: '', pct: 0, reps: '10〜15回', sets: '4セット', rest: 90, freq: '週2回', mechanism: '腹直筋下部・腸腰筋とぶら下がり握力の同時強化' },
+  { name: 'アブローラー(立ちコロ/膝コロ)', part: '腹筋', goal: '最大筋力向上', ref: '', pct: 0, reps: '8〜12回', sets: '3セット', rest: 90, freq: '週2回', mechanism: '体幹伸展への強力な抗伸展剛性（アンチエクステンション）' },
+  { name: 'パロフプレス', part: '腹筋', goal: '筋持久力', ref: '', pct: 0, reps: '左右12回', sets: '3セット', rest: 60, freq: '週2〜3回', mechanism: '投技の軸を保つ抗回旋体幹安定性' },
+
+  { name: 'パワークリーン', part: '全身・競技連動', goal: '瞬発力・パワー', ref: 'cl', pct: 0.78, reps: '3回', sets: '5セット', rest: 180, freq: '週2回', mechanism: 'トリプルエクステンションによる全身爆発力とRFD向上' },
+  { name: '単脚クリーン', part: '全身・競技連動', goal: '瞬発力・パワー', ref: 'cl', pct: 0.55, reps: '左右3回', sets: '4セット', rest: 150, freq: '週1〜2回', mechanism: '片脚踏み込み時の股関節伸展パワーと回旋制御' },
+  { name: 'ハイプル', part: '全身・競技連動', goal: '瞬発力・パワー', ref: 'cl', pct: 0.85, reps: '3〜4回', sets: '4セット', rest: 150, freq: '週1〜2回', mechanism: 'セカンドプルの引き上げ速度特化強化' },
+  { name: 'ワールドグレイテストストレッチ', part: '全身・競技連動', goal: 'モビリティ', ref: '', pct: 0, reps: '左右5回', sets: '2セット', rest: 30, freq: '毎日', mechanism: '全身の動的柔軟性と競技前ウォームアップ' }
+];
+
+let state = {
+  profile: { height: 170, weight: 75, span: 170, inseam: 78, femur: 35, tibia: 32, sq: 120, dl: 140, bp: 90, row: 85, cl: 65 },
+  workoutLogs: [],
+  judoLogs: []
+};
+
+let timerSeconds = 120;
+let timerInterval = null;
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state = { ...state, ...parsed };
+    }
+  } catch (e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+window.onload = function() {
+  loadState();
+  const p = state.profile;
+  document.getElementById('prof-height').value = p.height;
+  document.getElementById('prof-weight').value = p.weight;
+  document.getElementById('prof-span').value = p.span;
+  document.getElementById('prof-inseam').value = p.inseam;
+  document.getElementById('prof-femur').value = p.femur;
+  document.getElementById('prof-tibia').value = p.tibia;
+  document.getElementById('diag-rm-sq').value = p.sq;
+  document.getElementById('diag-rm-dl').value = p.dl;
+  document.getElementById('diag-rm-bp').value = p.bp;
+  document.getElementById('diag-rm-row').value = p.row;
+  document.getElementById('diag-rm-cl').value = p.cl;
+
+  filterExerciseDropdown();
+  renderLogsAndFatigue();
+  generateMenu();
+  runSkeletalDiagnosis();
+};
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  el.classList.add('active');
+  if (id === 'profile') runSkeletalDiagnosis();
+}
+
+function filterExerciseDropdown() {
+  const part = document.getElementById('log-part-filter').value;
+  const list = part === 'ALL' ? defaultCatalog : defaultCatalog.filter(c => c.part === part);
+  const sel = document.getElementById('log-exercise');
+  sel.innerHTML = list.map(c => `<option value="${c.name}">[${c.part}] ${c.name}</option>`).join('');
+  onExerciseChange();
+}
+
+function onExerciseChange() {
+  const exName = document.getElementById('log-exercise').value;
+  const item = defaultCatalog.find(c => c.name === exName);
+  if (!item) return;
+
+  document.getElementById('hdr-ex-name').textContent = item.name;
+  const prev = state.workoutLogs.filter(l => l.exName === item.name);
+  if (prev.length > 0) {
+    const last = prev[prev.length - 1];
+    document.getElementById('hdr-prev-val').textContent = `${last.weight}kg × ${last.reps}回 × ${last.sets}set`;
+  } else {
+    const base = item.ref ? (state.profile[item.ref] || 0) : 0;
+    document.getElementById('hdr-prev-val').textContent = base > 0 ? `初回 (基準1RM: ${base}kg)` : `初回 (${item.reps})`;
+  }
+  onGoalChange();
+}
+
+function onGoalChange() {
+  const exName = document.getElementById('log-exercise').value;
+  const item = defaultCatalog.find(c => c.name === exName);
+  const goal = document.getElementById('log-goal').value;
+  if (!item) return;
+
+  const pctMap = { '最大筋力向上': 0.85, '筋肥大': 0.75, '瞬発力・パワー': 0.60, '筋持久力': 0.50, 'プライオメトリクス': 0, 'モビリティ': 0 };
+  const restMap = { '最大筋力向上': 180, '筋肥大': 120, '瞬発力・パワー': 180, 'プライオメトリクス': 120, '筋持久力': 60, 'モビリティ': 45 };
+  const pct = pctMap[goal] !== undefined ? pctMap[goal] : item.pct;
+  const rest = restMap[goal] || item.rest || 120;
+
+  document.getElementById('log-rest').value = rest;
+  timerSeconds = rest;
+  updateTimerDisplay();
+
+  const base = item.ref ? (state.profile[item.ref] || 0) : 0;
+  const w = (base > 0 && pct > 0) ? Math.round((base * pct) / 2.5) * 2.5 : 0;
+  document.getElementById('1rm-suggest-banner').innerHTML = w > 0
+    ? `推奨重量: <strong>${w} kg</strong> × ${item.reps} ／ 休憩 ${rest}秒<br><span style="font-size:11px; color:var(--muted);">${item.mechanism}</span>`
+    : `目安: <strong>自重 / 軽負荷</strong> × ${item.reps} ／ 休憩 ${rest}秒<br><span style="font-size:11px; color:var(--muted);">${item.mechanism}</span>`;
+  if (!document.getElementById('log-weight').value) document.getElementById('log-weight').placeholder = w || 0;
+}
+
+function submitWorkout() {
+  const exName = document.getElementById('log-exercise').value;
+  const item = defaultCatalog.find(c => c.name === exName);
+  const rest = Number(document.getElementById('log-rest').value) || 120;
+  const sets = Number(document.getElementById('log-sets').value) || 1;
+  const rpe = Number(document.getElementById('log-rpe').value) || 8;
+  const estMin = Math.max(5, Math.round(sets * (rest / 60 + 0.75)));
+
+  state.workoutLogs.push({
+    date: new Date().toISOString().slice(0, 10),
+    ts: Date.now(),
+    exName: item.name,
+    part: item.part,
+    weight: Number(document.getElementById('log-weight').value || document.getElementById('log-weight').placeholder || 0),
+    reps: Number(document.getElementById('log-reps').value) || 0,
+    sets: sets,
+    rpe: rpe,
+    srpe: estMin * rpe,
+    note: document.getElementById('log-note').value
+  });
+  saveState();
+  startTimer(rest);
+  onExerciseChange();
+  renderLogsAndFatigue();
+}
+
+function onJudoTypeChange() {
+  const type = document.getElementById('judo-type').value;
+  const roundBox = document.getElementById('judo-round-fields');
+  const uchiBox = document.getElementById('judo-uchikomi-fields');
+
+  if (type === '打込・技研究') {
+    roundBox.style.display = 'none';
+    uchiBox.style.display = 'grid';
+  } else if (type === '握力測定') {
+    roundBox.style.display = 'none';
+    uchiBox.style.display = 'none';
+  } else {
+    roundBox.style.display = 'grid';
+    uchiBox.style.display = 'none';
+    if (type === '寝技' || type === 'グラップリング') {
+      document.getElementById('judo-min-per-rep').value = 5;
+      document.getElementById('judo-round-reps').value = 5;
+    } else if (type === '乱取稽古') {
+      document.getElementById('judo-min-per-rep').value = 4;
+      document.getElementById('judo-round-reps').value = 6;
+    }
+  }
+  calcJudoLoadPreview();
+}
+
+function calcJudoLoadPreview() {
+  const type = document.getElementById('judo-type').value;
+  const rpe = Number(document.getElementById('judo-rpe').value) || 5;
+  let totalMin = 0;
+  let detailText = '';
+
+  if (type === '打込・技研究') {
+    const reps = Number(document.getElementById('judo-uchikomi-reps').value) || 0;
+    if (document.activeElement && document.activeElement.id === 'judo-uchikomi-reps') {
+      document.getElementById('judo-uchikomi-min').value = Math.round(reps * 0.2);
+    }
+    totalMin = Number(document.getElementById('judo-uchikomi-min').value) || 0;
+    detailText = `打込 ${reps}本（換算 ${totalMin}分） × 強度${rpe}`;
+  } else if (type === '握力測定') {
+    totalMin = 0;
+    detailText = '握力データのみ記録（疲労負荷 0）';
+  } else {
+    const minPerRep = Number(document.getElementById('judo-min-per-rep').value) || 0;
+    const reps = Number(document.getElementById('judo-round-reps').value) || 0;
+    if (document.activeElement && (document.activeElement.id === 'judo-min-per-rep' || document.activeElement.id === 'judo-round-reps')) {
+      document.getElementById('judo-total-min').value = Math.round(minPerRep * reps);
+    }
+    totalMin = Number(document.getElementById('judo-total-min').value) || 0;
+    detailText = `${minPerRep}分 × ${reps}本（計${totalMin}分） × 強度${rpe}`;
+  }
+
+  const srpe = Math.round(totalMin * rpe);
+  document.getElementById('judo-load-preview').innerHTML = `算出sRPE負荷: <strong>${srpe}</strong> (${detailText})`;
+}
+
+function submitJudo() {
+  const type = document.getElementById('judo-type').value;
+  const rpe = Number(document.getElementById('judo-rpe').value) || 5;
+  let duration = 0;
+  let detail = '';
+
+  if (type === '打込・技研究') {
+    const reps = Number(document.getElementById('judo-uchikomi-reps').value) || 0;
+    duration = Number(document.getElementById('judo-uchikomi-min').value) || 0;
+    detail = `${reps}本 (${duration}分)`;
+  } else if (type !== '握力測定') {
+    const m = Number(document.getElementById('judo-min-per-rep').value) || 0;
+    const r = Number(document.getElementById('judo-round-reps').value) || 0;
+    duration = Number(document.getElementById('judo-total-min').value) || 0;
+    detail = `${m}分×${r}本 (${duration}分)`;
+  } else {
+    detail = `右${document.getElementById('judo-grip-r').value || '-'}kg / 左${document.getElementById('judo-grip-l').value || '-'}kg`;
+  }
+
+  state.judoLogs.push({
+    date: new Date().toISOString().slice(0, 10),
+    ts: Date.now(),
+    type,
+    detail,
+    duration,
+    rpe,
+    srpe: Math.round(duration * rpe),
+    note: document.getElementById('judo-note').value
+  });
+  saveState();
+  renderLogsAndFatigue();
+}
+
+function resetAllLogs() {
+  if (!confirm('保存されている筋トレ・柔道ログをすべて消去しますか？')) return;
+  state.workoutLogs = [];
+  state.judoLogs = [];
+  saveState();
+  onExerciseChange();
+  renderLogsAndFatigue();
+}
+
+function renderLogsAndFatigue() {
+  const all = [
+    ...state.workoutLogs.map(l => ({ ...l, isJudo: false })),
+    ...state.judoLogs.map(j => ({ ...j, isJudo: true }))
+  ].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 12);
+
+  document.getElementById('recent-logs-list').innerHTML = all.length === 0
+    ? '<div class="log-sub">まだ記録がありません。上のフォームから記録するとここに表示されます。</div>'
+    : all.map(item => {
+        if (!item.isJudo) {
+          return `<div class="log-item"><strong>[${item.part}] ${item.exName}</strong> : ${item.weight}kg × ${item.reps}回 × ${item.sets}set<div class="log-sub">${item.date} | RPE ${item.rpe} | sRPE ${item.srpe} ${item.note ? '| '+item.note : ''}</div></div>`;
+        } else {
+          return `<div class="log-item" style="border-left:3px solid var(--success);"><strong>${item.type}</strong> : ${item.detail} (強度 ${item.rpe}/10)<div class="log-sub">${item.date} | sRPE ${item.srpe} ${item.note ? '| '+item.note : ''}</div></div>`;
+        }
+      }).join('');
+
+  // ACWRローカル計算
+  const now = Date.now();
+  const dayMs = 86400000;
+  const allLoads = [...state.workoutLogs, ...state.judoLogs];
+  const acute = allLoads.filter(x => (now - (x.ts || now)) <= 7 * dayMs).reduce((s, x) => s + (x.srpe || 0), 0);
+  const chronicTotal = allLoads.filter(x => (now - (x.ts || now)) <= 28 * dayMs).reduce((s, x) => s + (x.srpe || 0), 0);
+  const chronic = Math.round(chronicTotal / 4);
+  const acwr = chronic > 0 ? (acute / chronic) : 0;
+
+  document.getElementById('val-acute').textContent = acute;
+  document.getElementById('val-chronic').textContent = chronic;
+  document.getElementById('val-acwr').textContent = acwr.toFixed(2);
+
+  const isHigh = acwr >= 1.5;
+  const msg = isHigh
+    ? `⚠️ ディロード推奨（ACWR ${acwr.toFixed(2)} ≥ 1.50）：今週は重量を維持し、セット数を半分にして回復を優先してください`
+    : `✅ 通常強化フェーズ継続可（ACWR ${acwr.toFixed(2)}：適正スイートスポット内）`;
+
+  const topBanner = document.getElementById('top-deload-banner');
+  topBanner.className = isHigh ? 'status-box status-danger' : 'status-box status-good';
+  topBanner.textContent = msg;
+
+  const fCard = document.getElementById('deload-status-card');
+  fCard.className = isHigh ? 'status-box status-danger' : 'status-box status-good';
+  fCard.textContent = msg;
+
+  // 7部位週間セット数
+  const parts = ['胸', '背中', '足', '肩', '腕', '腹筋', '全身・競技連動'];
+  const weekLogs = state.workoutLogs.filter(x => (now - (x.ts || now)) <= 7 * dayMs);
+  document.getElementById('weekly-volume-bars').innerHTML = parts.map(pt => {
+    const sets = weekLogs.filter(x => x.part === pt).reduce((s, x) => s + (x.sets || 0), 0);
+    const pct = Math.min(100, (sets / 20) * 100);
+    const st = sets === 0 ? '未実施' : sets < 12 ? 'MEV未満' : sets <= 20 ? 'MAV適正' : 'MRV超過注意';
+    return `<div style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; font-size:12px;">
+        <strong>${pt}</strong><span>${sets} / 20 セット (${st})</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function generateMenu() {
+  const goal = document.getElementById('gen-goal').value;
+  const part = document.getElementById('gen-part').value;
+  const pctMap = { '最大筋力向上': 0.85, '筋肥大': 0.75, '瞬発力・パワー': 0.60, '筋持久力': 0.50, 'プライオメトリクス': 0, 'モビリティ': 0 };
+  const repsMap = { '最大筋力向上': '3〜5回', '筋肥大': '8〜12回', '瞬発力・パワー': '3〜5回(最速)', 'プライオメトリクス': '5〜8回', '筋持久力': '15〜20回', 'モビリティ': '動的12回/静的30秒' };
+  const setsMap = { '最大筋力向上': '4〜5セット', '筋肥大': '4セット', '瞬発力・パワー': '4セット', 'プライオメトリクス': '4セット', '筋持久力': '3セット', 'モビリティ': '2セット' };
+  const restMap = { '最大筋力向上': '180秒', '筋肥大': '120秒', '瞬発力・パワー': '180秒', 'プライオメトリクス': '120秒', '筋持久力': '60秒', 'モビリティ': '45秒' };
+
+  const partFiltered = part === 'ALL' ? defaultCatalog : defaultCatalog.filter(c => c.part === part);
+  const exact = partFiltered.filter(c => c.goal === goal);
+  const list = exact.length > 0 ? exact : partFiltered;
+
+  document.getElementById('generated-menu-result').innerHTML = `<div class="card">
+    <div class="card-title"><span>${goal} × ${part === 'ALL' ? '全部位' : part}</span><span class="badge">休憩 ${restMap[goal]}</span></div>
+    ${list.map(c => {
+      const base = c.ref ? (state.profile[c.ref] || 0) : 0;
+      const usePct = c.goal === goal ? c.pct : pctMap[goal];
+      const w = (base > 0 && usePct > 0) ? (Math.round((base * usePct) / 2.5) * 2.5) + ' kg' : '自重 / 軽負荷';
+      return `<div class="log-item">
+        <div style="display:flex; justify-content:space-between;">
+          <strong>[${c.part}] ${c.name}</strong>
+          <span class="badge" style="background:var(--accent); color:#0f172a;">${w}</span>
+        </div>
+        <div class="log-sub">目安: ${c.goal === goal ? c.reps : repsMap[goal]} × ${c.goal === goal ? c.sets : setsMap[goal]} ／ 休憩 ${c.goal === goal ? c.rest + '秒' : restMap[goal]}</div>
+        <div class="log-sub" style="color:#cbd5e1;">💡 ${c.mechanism}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function saveProfileLocal() {
+  state.profile = {
+    height: parseFloat(document.getElementById('prof-height').value) || 170,
+    weight: parseFloat(document.getElementById('prof-weight').value) || 75,
+    span: parseFloat(document.getElementById('prof-span').value) || 170,
+    inseam: parseFloat(document.getElementById('prof-inseam').value) || 78,
+    femur: parseFloat(document.getElementById('prof-femur').value) || 35,
+    tibia: parseFloat(document.getElementById('prof-tibia').value) || 32,
+    sq: parseFloat(document.getElementById('diag-rm-sq').value) || 0,
+    dl: parseFloat(document.getElementById('diag-rm-dl').value) || 0,
+    bp: parseFloat(document.getElementById('diag-rm-bp').value) || 0,
+    row: parseFloat(document.getElementById('diag-rm-row').value) || 0,
+    cl: parseFloat(document.getElementById('diag-rm-cl').value) || 0
+  };
+  saveState();
+  runSkeletalDiagnosis();
+  generateMenu();
+  onExerciseChange();
+}
+
+function runSkeletalDiagnosis() {
+  const { height, weight, span, inseam, femur, tibia, sq, dl, bp, row, cl } = state.profile;
+  if (height <= 0 || weight <= 0) return;
+
+  const apeDiff = span - height;
+  const apeRatio = span / height;
+  let armType = '標準バランス型', armTag = 'standard';
+  if (apeDiff <= -2 || apeRatio < 0.99) { armType = 'ショートアーム型'; armTag = 'short'; }
+  else if (apeDiff >= 2 || apeRatio > 1.01) { armType = 'ロングアーム型'; armTag = 'long'; }
+
+  const ftRatio = tibia > 0 ? (femur / tibia) : 1.10;
+  const inseamRatio = inseam / height;
+  let legType = '直立スクワット適性型', legTag = 'upright';
+  if (ftRatio >= 1.13 || inseamRatio >= 0.48) { legType = 'ロングフェマー（大腿骨長め）型'; legTag = 'long_femur'; }
+
+  document.getElementById('diag-block-1').innerHTML = `
+    <div class="diag-hero">
+      <div class="diag-hero-tag">SOMATOTYPE & LEVERAGE</div>
+      <div class="diag-hero-title">${armType} × ${legType}</div>
+      <div class="diag-metrics-row">
+        <div class="diag-metric-chip"><div class="val">${apeDiff >= 0 ? '+' : ''}${apeDiff.toFixed(1)} cm</div><div class="lbl">リーチ差 (${apeRatio.toFixed(2)})</div></div>
+        <div class="diag-metric-chip"><div class="val">${ftRatio.toFixed(2)}</div><div class="lbl">大腿骨/脛骨比</div></div>
+        <div class="diag-metric-chip"><div class="val">${(inseamRatio * 100).toFixed(1)}%</div><div class="lbl">股下/身長比</div></div>
+      </div>
+    </div>`;
+
+  const bpC = armTag === 'short' ? ['◎', 'mark-double', '短腕により挙上距離・肘モーメントが最小でプレスに極めて有利']
+    : armTag === 'long' ? ['△', 'mark-tri', '長腕でボトム可動域が広いため胸郭ブリッジが重要']
+    : ['○', 'mark-single', '標準的な可動域でバランス良く出力可能'];
+  const sqC = legTag === 'upright' ? ['◎', 'mark-double', '上体を垂直に保ったまま深くしゃがみやすい骨格構造']
+    : ['△', 'mark-tri', '大腿骨比率が高くボトムで上体が前傾しやすい'];
+  const dlC = armTag === 'long' ? ['◎', 'mark-double', 'リーチが長く高い腰位置から有利に引き始められる']
+    : armTag === 'short' ? ['△', 'mark-tri', '腕が短く初動で前傾が深くなるため胸椎伸展セットアップが重要']
+    : ['○', 'mark-single', '標準的なスタート姿勢で安定した引きが可能'];
+  const clC = (armTag === 'short' || legTag === 'upright') ? ['◎', 'mark-double', '直立セカンドプルとラックキャッチの安定性に優れる']
+    : ['○', 'mark-single', '股関節伸展パワーを活かした引き上げが可能'];
+
+  document.getElementById('diag-block-2').innerHTML = `<table class="compat-table">
+    <thead><tr><th>種目</th><th>相性</th><th>生体力学分析</th></tr></thead>
+    <tbody>
+      <tr><td><strong>ベンチプレス</strong></td><td class="${bpC[1]}">${bpC[0]}</td><td>${bpC[2]}</td></tr>
+      <tr><td><strong>スクワット</strong></td><td class="${sqC[1]}">${sqC[0]}</td><td>${sqC[2]}</td></tr>
+      <tr><td><strong>デッドリフト</strong></td><td class="${dlC[1]}">${dlC[0]}</td><td>${dlC[2]}</td></tr>
+      <tr><td><strong>パワークリーン</strong></td><td class="${clC[1]}">${clC[0]}</td><td>${clC[2]}</td></tr>
+    </tbody></table>`;
+
+  const adv = [];
+  if (armTag === 'short') adv.push('<strong>ベンチプレス：</strong> ナロー〜ミディアムグリップで三頭筋のロックアウト速度とレッグドライブを最大化してください。');
+  else if (armTag === 'long') adv.push('<strong>ベンチプレス：</strong> ワイドめのグリップと肩甲骨下制によるアーチで挙上距離を短縮してください。');
+  if (legTag === 'upright') adv.push('<strong>スクワット：</strong> ハイバー・肩幅スタンスで上体を起こし、ボトムからの反発力を活かすと高重量が狙えます。');
+  else adv.push('<strong>スクワット：</strong> やや広めのスタンス・つま先30度外向き（またはローバー）で上体の過度な前傾を防いでください。');
+  if (armTag === 'short') adv.push('<strong>デッドリフト：</strong> 床引き初動で腰が丸まらないよう胸椎を強く張り、RDLやラックプルで補強すると伸びます。');
+  document.getElementById('diag-block-3').innerHTML = `<ul class="advice-list">${adv.map(a => `<li>${a}</li>`).join('')}</ul>`;
+
+  const pp = (bp > 0 && row > 0) ? (bp / row) : null;
+  const sd = (sq > 0 && dl > 0) ? (sq / dl) : null;
+  const cs = (cl > 0 && sq > 0) ? (cl / sq) : null;
+
+  document.getElementById('diag-block-4').innerHTML = `
+    <div class="ratio-grid">
+      <div class="ratio-box"><div class="log-sub">Push/Pull比</div><div class="ratio-val">${pp ? pp.toFixed(2) : '-'}</div><div class="ratio-status">${pp ? (pp > 1.15 ? '背中強化推奨' : pp < 0.9 ? '胸強化余地' : '適正(0.9-1.15)') : '-'}</div></div>
+      <div class="ratio-box"><div class="log-sub">SQ / DL比</div><div class="ratio-val">${sd ? sd.toFixed(2) : '-'}</div><div class="ratio-status">${sd ? (sd > 0.9 ? 'DL伸びしろ大' : sd < 0.8 ? 'SQ伸びしろ大' : '適正(0.8-0.9)') : '-'}</div></div>
+      <div class="ratio-box"><div class="log-sub">CL / SQ比</div><div class="ratio-val">${cs ? cs.toFixed(2) : '-'}</div><div class="ratio-status">${cs ? (cs < 0.55 ? '瞬発力強化推奨' : '適正(0.55-0.65)') : '-'}</div></div>
+    </div>
+    <div style="font-size:12px; color:#cbd5e1;">対体重比：SQ <strong>${sq ? (sq/weight).toFixed(2)+'倍' : '-'}</strong> ／ DL <strong>${dl ? (dl/weight).toFixed(2)+'倍' : '-'}</strong> ／ BP <strong>${bp ? (bp/weight).toFixed(2)+'倍' : '-'}</strong></div>`;
+}
+
+function updateTimerDisplay() {
+  const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+  const s = String(timerSeconds % 60).padStart(2, '0');
+  document.getElementById('timer-display').textContent = `${m}:${s}`;
+}
+function startTimer(sec) {
+  if (sec !== undefined) timerSeconds = sec;
+  clearInterval(timerInterval);
+  const d = document.getElementById('timer-display');
+  d.className = 'timer-display running';
+  timerInterval = setInterval(() => {
+    if (timerSeconds > 0) { timerSeconds--; updateTimerDisplay(); }
+    else { clearInterval(timerInterval); d.className = 'timer-display done'; if (navigator.vibrate) navigator.vibrate([300,100,300]); }
+  }, 1000);
+}
+function pauseTimer() { clearInterval(timerInterval); document.getElementById('timer-display').className = 'timer-display'; }
+function resetTimer() { pauseTimer(); timerSeconds = Number(document.getElementById('log-rest').value) || 120; updateTimerDisplay(); }
+</script>
+</body>
+</html>
